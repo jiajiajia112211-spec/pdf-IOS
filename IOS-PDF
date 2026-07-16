@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+    <title>PDF 办公工具箱</title>
+
+    <!-- PWA manifest (内联 Base64) -->
+    <link rel="manifest" href="data:application/json;base64,ewogICJuYW1lIjogIlBERiDlt6XlhbfnkIbnoIEiLAogICJzaG9ydF9uYW1lIjogIlBERiDlt6Xlhbc
+    iLAogICJzdGFydF91cmwiOiAiLiIsCiAgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsCiAgImJhY2tncm91bmRfY29sb3IiOiAiI2Y1ZjZmOCIsCiAgInRoZW1lX2NvbG9yIjogIiM0ZjZlZjciLAogICJpY29ucyI6IFsKICAgIHsKICAgICAgInNyYyI6ICJkYXRhOmltYWdlL3N2Zyt4bWwsPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjIwIiBmaWxsPSIjNGY2ZWY3Ii8+PHRleHQgeD0iNTAiIHk9IjY1IiBmb250LXNpemU9IjQ1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSJ3aGl0ZSI+8J+TiTwvdGV4dD48L3N2Zz4iLAogICAgICAic2l6ZXMiOiAiMTkyeDE5MiIsCiAgICAgICJ0eXBlIjogImltYWdlL3N2Zyt4bWwiCiAgICB9CiAgXQp9">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PDF 工具箱">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%234f6ef7'/><text x='50' y='65' font-size='45' text-anchor='middle' fill='white'>📋</text></svg>">
+
+    <!-- 外部库 -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://unpkg.com/mammoth@1.6.0/mammoth.browser.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #4f6ef7;
+            --primary-light: #eef1fe;
+            --bg: #f5f6f8;
+            --surface: #ffffff;
+            --text: #1a1d28;
+            --text-secondary: #5f6377;
+            --text-muted: #9498ad;
+            --border: #e8eaf0;
+            --danger: #ef4444;
+            --success: #10b981;
+            --radius: 14px;
+            --radius-sm: 10px;
+            --shadow: 0 2px 8px rgba(0,0,0,0.06);
+            --bottom-nav-height: 70px;
+            --safe-bottom: env(safe-area-inset-bottom, 20px);
+            --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0f1117;
+                --surface: #1a1d28;
+                --primary-light: #1a2140;
+                --text: #e8eaf0;
+                --text-secondary: #b0b5c6;
+                --text-muted: #6b7084;
+                --border: #2a2d3a;
+            }
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .top-bar {
+            background: var(--surface);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .menu-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            padding: 8px;
+            cursor: pointer;
+            border-radius: 8px;
+            color: var(--text);
+        }
+        .top-title {
+            font-size: 18px;
+            font-weight: 700;
+            flex: 1;
+        }
+        .file-badge {
+            font-size: 12px;
+            color: var(--text-muted);
+            background: var(--primary-light);
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            padding-bottom: calc(var(--bottom-nav-height) + var(--safe-bottom) + 16px);
+        }
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0 var(--safe-bottom);
+            z-index: 100;
+            height: var(--bottom-nav-height);
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: none;
+            border: none;
+            cursor: pointer;
+            flex: 1;
+            padding: 6px 4px;
+            border-radius: 12px;
+            transition: all 0.2s;
+        }
+        .nav-item.active { color: var(--primary); background: var(--primary-light); }
+        .nav-icon { font-size: 22px; }
+        .side-menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 280px;
+            height: 100vh;
+            background: var(--surface);
+            z-index: 200;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            padding: 20px;
+        }
+        .side-menu.open { transform: translateX(0); }
+        .menu-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 199;
+            display: none;
+        }
+        .menu-overlay.show { display: block; }
+        .side-menu-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            background: none;
+            border: none;
+            cursor: pointer;
+            margin-bottom: 4px;
+        }
+        .side-menu-item.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+        .tool-card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 18px;
+            box-shadow: var(--shadow);
+            margin-bottom: 12px;
+        }
+        .tool-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+        .tool-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 14px; }
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-sm);
+            padding: 32px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-bottom: 14px;
+        }
+        .drop-zone:hover, .drop-zone.drag-over { border-color: var(--primary); background: var(--primary-light); }
+        .drop-zone-icon { font-size: 36px; }
+        .drop-zone-text { font-size: 15px; font-weight: 600; margin-top: 6px; }
+        .drop-zone-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+        .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+        .file-list { max-height: 200px; overflow-y: auto; margin-top: 10px; }
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: #f8f9fb;
+            margin-bottom: 6px;
+        }
+        .file-item .remove-btn {
+            margin-left: auto;
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: 0.2s;
+            background: var(--primary);
+            color: #fff;
+        }
+        .btn:disabled { opacity: 0.5; pointer-events: none; }
+        .btn-block { width: 100%; justify-content: center; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        .form-select {
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            font-size: 14px;
+            width: 100%;
+            background: var(--surface);
+            margin-bottom: 10px;
+        }
+        .result-box {
+            margin-top: 12px;
+            padding: 12px;
+            background: #ecfdf5;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+        .result-box.show { display: block; }
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #333;
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 14px;
+            z-index: 9999;
+            animation: fadeInOut 3s ease;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(-10px); }
+            10% { opacity: 1; transform: translateY(0); }
+            90% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(-10px); }
+        }
+        .thumbnail-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 10px 0;
+        }
+        .thumb-item {
+            border: 2px solid transparent;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+        }
+        .thumb-item.selected { border-color: var(--danger); }
+        .thumb-item.selected::after {
+            content: '✕';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: var(--danger);
+            color: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .thumb-item canvas { width: 100%; height: auto; display: block; }
+        .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .form-row .form-group {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部栏 -->
+    <div class="top-bar">
+        <button class="menu-btn" onclick="toggleMenu()">☰</button>
+        <span class="top-title" id="toolTitle">PDF 合并</span>
+        <span class="file-badge" id="fileBadge">未选择文件</span>
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="main-content" id="mainContent"></div>
+
+    <!-- 底部导航 -->
+    <div class="bottom-nav">
+        <button class="nav-item active" data-tool="merge" onclick="switchTool('merge')">
+            <span class="nav-icon">🔗</span>
+            <span>合并</span>
+        </button>
+        <button class="nav-item" data-tool="delete-pages" onclick="switchTool('delete-pages')">
+            <span class="nav-icon">✂️</span>
+            <span>删页</span>
+        </button>
+        <button class="nav-item" data-tool="resize" onclick="switchTool('resize')">
+            <span class="nav-icon">📐</span>
+            <span>尺寸</span>
+        </button>
+        <button class="nav-item" data-tool="pdf-to-word" onclick="switchTool('pdf-to-word')">
+            <span class="nav-icon">📝</span>
+            <span>转Word</span>
+        </button>
+        <button class="nav-item" data-tool="image-to-pdf" onclick="switchTool('image-to-pdf')">
+            <span class="nav-icon">🖼️</span>
+            <span>图片</span>
+        </button>
+    </div>
+
+    <!-- 侧边抽屉菜单 -->
+    <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
+    <div class="side-menu" id="sideMenu">
+        <h3 style="margin-bottom:16px;font-size:18px;">全部功能</h3>
+        <button class="side-menu-item active" onclick="switchTool('merge');toggleMenu()">🔗 PDF 合并</button>
+        <button class="side-menu-item" onclick="switchTool('delete-pages');toggleMenu()">✂️ 删除页面</button>
+        <button class="side-menu-item" onclick="switchTool('resize');toggleMenu()">📐 页面尺寸统一</button>
+        <button class="side-menu-item" onclick="switchTool('pdf-to-word');toggleMenu()">📝 PDF 转 Word</button>
+        <button class="side-menu-item" onclick="switchTool('word-to-pdf');toggleMenu()">📄 Word 转 PDF</button>
+        <button class="side-menu-item" onclick="switchTool('image-to-pdf');toggleMenu()">🖼️ 图片转 PDF</button>
+    </div>
+
+    <script>
+        // ========== 初始化 PDF.js Worker ==========
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // ========== 全局状态 ==========
+        const state = {
+            currentTool: 'merge',
+            mergeFiles: [],
+            deletePdfBytes: null,
+            selectedPages: new Set(),
+            deleteTotalPages: 0,
+            resizePdfBytes: null,
+            pdfToWordBytes: null,
+            wordToPdfBytes: null,
+            wordToPdfHtml: null,
+            imageFiles: [],
+        };
+
+        // ========== DOM 引用 ==========
+        const mainContent = document.getElementById('mainContent');
+        const toolTitle = document.getElementById('toolTitle');
+        const fileBadge = document.getElementById('fileBadge');
+        const sideMenu = document.getElementById('sideMenu');
+        const menuOverlay = document.getElementById('menuOverlay');
+
+        // ========== 工具函数 ==========
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function toggleMenu() {
+            sideMenu.classList.toggle('open');
+            menuOverlay.classList.toggle('show');
+        }
+        window.toggleMenu = toggleMenu;
+
+        function updateBadge() {
+            let count = 0;
+            if (state.currentTool === 'merge') count = state.mergeFiles.length;
+            else if (state.currentTool === 'delete-pages') count = state.deletePdfBytes ? 1 : 0;
+            else if (state.currentTool === 'resize') count = state.resizePdfBytes ? 1 : 0;
+            else if (state.currentTool === 'pdf-to-word') count = state.pdfToWordBytes ? 1 : 0;
+            else if (state.currentTool === 'word-to-pdf') count = state.wordToPdfBytes ? 1 : 0;
+            else if (state.currentTool === 'image-to-pdf') count = state.imageFiles.length;
+            fileBadge.textContent = count > 0 ? `已选 ${count} 个文件` : '未选择文件';
+        }
+
+        function readFileAsArrayBuffer(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(new Uint8Array(reader.result));
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // ========== 工具切换 ==========
+        const toolNames = {
+            'merge': 'PDF 合并',
+            'delete-pages': '删除页面',
+            'resize': '页面尺寸统一',
+            'pdf-to-word': 'PDF 转 Word',
+            'word-to-pdf': 'Word 转 PDF',
+            'image-to-pdf': '图片转 PDF',
+        };
+
+        function switchTool(tool) {
+            state.currentTool = tool;
+            toolTitle.textContent = toolNames[tool];
+            document.querySelectorAll('.bottom-nav .nav-item').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tool === tool);
+            });
+            document.querySelectorAll('.side-menu-item').forEach(item => {
+                item.classList.toggle('active', item.textContent.includes(toolNames[tool]));
+            });
+            // 重置状态
+            state.mergeFiles = [];
+            state.deletePdfBytes = null;
+            state.selectedPages = new Set();
+            state.deleteTotalPages = 0;
+            state.resizePdfBytes = null;
+            state.pdfToWordBytes = null;
+            state.wordToPdfBytes = null;
+            state.wordToPdfHtml = null;
+            state.imageFiles = [];
+            updateBadge();
+            renderTool(tool);
+        }
+        window.switchTool = switchTool;
+
+        // ========== 渲染工具面板 ==========
+        function renderTool(tool) {
+            switch (tool) {
+                case 'merge': renderMergePanel(); break;
+                case 'delete-pages': renderDeletePagesPanel(); break;
+                case 'resize': renderResizePanel(); break;
+                case 'pdf-to-word': renderPdfToWordPanel(); break;
+                case 'word-to-pdf': renderWordToPdfPanel(); break;
+                case 'image-to-pdf': renderImageToPdfPanel(); break;
+            }
+        }
+
+        // ========== PDF 合并面板 ==========
+        function renderMergePanel() {
+            mainContent.innerHTML = `
+                <div class="tool-card">
+                    <div class="tool-title">🔗 PDF 合并</div>
+                    <div class="tool-desc">将多个 PDF 文件合并为一个，支持拖拽上传</div>
+                    <div class="drop-zone" id="mergeDropZone" style="position:relative;">
+                        <div class="drop-zone-icon">📁</div>
+                        <div class="drop-zone-text">点击上传或拖拽 PDF 文件</div>
+                        <div class="drop-zone-hint">支持多选</div>
+                        <input type="file" id="mergeFileInput" accept=".pdf" multiple>
+                    </div>
+                    <div class="file-list" id="mergeFileList"></div>
+                    <div style="display:flex;gap:8px;margin:10px 0;">
+                        <button class="btn btn-outline btn-block" id="mergeClearBtn" style="display:none;">清空列表</button>
+                    </div>
+                    <button class="btn btn-block" id="mergeExecuteBtn" disabled>开始合并</button>
+                    <div class="result-box" id="mergeResult"></div>
+                </div>
+            `;
+
+            const dropZone = document.getElementById('mergeDropZone');
+            const fileInput = document.getElementById('mergeFileInput');
+            const fileListEl = document.getElementById('mergeFileList');
+            const clearBtn = document.getElementById('mergeClearBtn');
+            const executeBtn = document.getElementById('mergeExecuteBtn');
+            const resultEl = document.getElementById('mergeResult');
+
+            function refreshList() {
+                fileListEl.innerHTML = state.mergeFiles.map((f, i) => `
+                    <div class="file-item">
+                        <span>📄</span>
+                        <span style="flex:1;">${f.name} (${formatFileSize(f.size)})</span>
+                        <button class="remove-btn" data-index="${i}">✕</button>
+                    </div>
+                `).join('');
+                clearBtn.style.display = state.mergeFiles.length > 0 ? 'inline-flex' : 'none';
+                executeBtn.disabled = state.mergeFiles.length < 2;
+                resultEl.classList.remove('show');
+                updateBadge();
+
+                fileListEl.querySelectorAll('.remove-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.mergeFiles.splice(parseInt(btn.dataset.index), 1);
+                        refreshList();
+                    });
+                });
+            }
+
+            function addFiles(files) {
+                for (const f of files) {
+                    if (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+                        state.mergeFiles.push(f);
+                    }
+                }
+                refreshList();
+            }
+
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+                addFiles(e.dataTransfer.files);
+            });
+            fileInput.addEventListener('change', () => {
+                addFiles(fileInput.files);
+                fileInput.value = '';
+            });
+            clearBtn.addEventListener('click', () => {
+                state.mergeFiles = [];
+                refreshList();
+            });
+
+            executeBtn.addEventListener('click', async () => {
+                executeBtn.disabled = true;
+                try {
+                    const { PDFDocument } = PDFLib;
+                    const mergedPdf = await PDFDocument.create();
+                    for (const file of state.mergeFiles) {
+                        const bytes = await readFileAsArrayBuffer(file);
+                        const pdf = await PDFDocument.load(bytes);
+                        const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                        pages.forEach(p => mergedPdf.addPage(p));
+                    }
+                    const pdfBytes = await mergedPdf.save();
+                    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                    downloadBlob(blob, 'merged.pdf');
+                    resultEl.classList.add('show');
+                    resultEl.innerHTML = `✅ 合并完成，共 ${state.mergeFiles.length} 个文件 (${formatFileSize(blob.size)})`;
+                } catch (err) {
+                    showToast('合并失败：' + err.message);
+                }
+                executeBtn.disabled = false;
+            });
+
+            refreshList();
+        }
+
+        // ========== 删除页面面板 ==========
+        function renderDeletePagesPanel() {
+            mainContent.innerHTML = `
+                <div class="tool-card">
+                    <div class="tool-title">✂️ 删除 PDF 页面</div>
+                    <div class="tool-desc">点击选中要删除的页面（可多选），然后生成新文件</div>
+                    <div class="drop-zone" id="deleteDropZone" style="position:relative;">
+                        <div class="drop-zone-icon">📄</div>
+                        <div class="drop-zone-text">点击上传或拖拽 PDF 文件</div>
+                        <input type="file" id="deleteFileInput" accept=".pdf">
+                    </div>
+                    <div id="thumbnailArea" class="thumbnail-grid"></div>
+                    <button class="btn btn-block" id="deleteExecuteBtn" disabled>删除选中页面</button>
+                    <div class="result-box" id="deleteResult"></div>
+                </div>
+            `;
+
+            const dropZone = document.getElementById('deleteDropZone');
+            const fileInput = document.getElementById('deleteFileInput');
+            const thumbnailArea = document.getElementById('thumbnailArea');
+            const executeBtn = document.getElementById('deleteExecuteBtn');
+            const resultEl = document.getElementById('deleteResult');
+
+            async function loadPdf(file) {
+                state.deletePdfBytes = await readFileAsArrayBuffer(file);
+                state.selectedPages = new Set();
+                state.deleteTotalPages = 0;
+                resultEl.classList.remove('show');
+                await renderThumbnails();
+                updateBadge();
+            }
+
+            async function renderThumbnails() {
+                if (!state.deletePdfBytes) return;
+                thumbnailArea.innerHTML = '<p>加载中...</p>';
+                try {
+                    const pdf = await pdfjsLib.getDocument({ data: state.deletePdfBytes }).promise;
+                    state.deleteTotalPages = pdf.numPages;
+                    let html = '';
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const viewport = page.getViewport({ scale: 0.3 });
+                        html += `
+                            <div class="thumb-item" data-page="${i}" id="thumb${i}">
+                                <canvas width="${viewport.width}" height="${viewport.height}" id="canvas${i}"></canvas>
+                                <span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.5);color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;">第${i}页</span>
+                            </div>
+                        `;
+                    }
+                    thumbnailArea.innerHTML = html;
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const canvas = document.getElementById('canvas' + i);
+                        await page.render({ canvasContext: canvas.getContext('2d'), viewport: page.getViewport({ scale: 0.3 }) }).promise;
+                    }
+                    thumbnailArea.querySelectorAll('.thumb-item').forEach(item => {
+                        item.addEventListener('click', () => {
+                            const pageNum = parseInt(item.dataset.page);
+                            if (state.selectedPages.has(pageNum)) {
+                                state.selectedPages.delete(pageNum);
+                                item.classList.remove('selected');
+                            } else {
+                                state.selectedPages.add(pageNum);
+                                item.classList.add('selected');
+                            }
+                            executeBtn.disabled = state.selectedPages.size === 0;
+                        });
+                    });
+                } catch (err) {
+                    thumbnailArea.innerHTML = '<p>加载失败</p>';
+                }
+            }
+
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+                if (e.dataTransfer.files[0]) loadPdf(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files[0]) { loadPdf(fileInput.files[0]); fileInput.value = ''; }
+            });
+
+            executeBtn.addEventListener('click', async () => {
+                if (state.selectedPages.size === 0) return;
+                executeBtn.disabled = true;
+                try {
+                    const { PDFDocument } = PDFLib;
+                    const pdf = await PDFDocument.load(state.deletePdfBytes);
+                    const keepIndices = [];
+                    for (let i = 0; i < pdf.getPageCount(); i++) {
+                        if (!state.selectedPages.has(i + 1)) keepIndices.push(i);
+                    }
+                    const newPdf = await PDFDocument.create();
+                    const pages = await newPdf.copyPages(pdf, keepIndices);
+                    pages.forEach(p => newPdf.addPage(p));
+                    const outBytes = await newPdf.save();
+                    const blob = new Blob([outBytes], { type: 'application/pdf' });
+                    downloadBlob(blob, 'trimmed.pdf');
+                    resultEl.classList.add('show');
+                    resultEl.innerHTML = `✅ 已删除 ${state.selectedPages.size} 页，剩余 ${keepIndices.length} 页`;
+                    state.deletePdfBytes = outBytes;
+                    state.selectedPages.clear();
+                    await renderThumbnails();
+                } catch (err) {
+                    showToast('删除失败');
+                }
+                executeBtn.disabled = false;
+            });
+        }
+
+        // ========== 尺寸统一面板 ==========
+        function renderResizePanel() {
+            mainContent.innerHTML = `
+                <div class="tool-card">
+                    <div class="tool-title">📐 页面尺寸统一</div>
+                    <div class="drop-zone" id="resizeDropZone" style="position:relative;">
+                        <div class="drop-zone-icon">📏</div>
+                        <div class="drop-zone-text">点击上传或拖拽 PDF 文件</div>
+                        <input type="file" id="resizeFileInput" accept=".pdf">
+                    </div>
+                    <select class="form-select" id="resizePreset">
+                        <option value="a4">A4</option>
+                        <option value="letter">Letter</option>
+                        <option value="a3">A3</option>
+                        <option value="a5">A5</option>
+                        <option value="custom">自定义 (mm)</option>
+                    </select>
+                    <div id="customSize" style="display:none; gap:8px; margin-bottom:10px;">
+                        <input type="number" id="customW" placeholder="宽" value="210" style="width:80px;padding:8px;border-radius:8px;border:1px solid var(--border);">
+                        <span>×</span>
+                        <input type="number" id="customH" placeholder="高" value="297" style="width:80px;padding:8px;border-radius:8px;border:1px solid var(--border);">
+                    </div>
+                    <button class="btn btn-block" id="resizeExecuteBtn" disabled>统一尺寸</button>
+                    <div class="result-box" id="resizeResult"></div>
+                </div>
+            `;
+
+            const dropZone = document.getElementById('resizeDropZone');
+            const fileInput = document.getElementById('resizeFileInput');
+            const preset = document.getElementById('resizePreset');
+            const customSize = document.getElementById('customSize');
+            const executeBtn = document.getElementById('resizeExecuteBtn');
+            const resultEl = document.getElementById('resizeResult');
+
+            preset.addEventListener('change', () => {
+                customSize.style.display = preset.value === 'custom' ? 'flex' : 'none';
+            });
+
+            async function loadFile(file) {
+                state.resizePdfBytes = await readFileAsArrayBuffer(file);
+                executeBtn.disabled = false;
+                resultEl.classList.remove('show');
+                updateBadge();
+            }
+
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+                if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files[0]) { loadFile(fileInput.files[0]); fileInput.value = ''; }
+            });
+
+            executeBtn.addEventListener('click', async () => {
+                if (!state.resizePdfBytes) return;
+                executeBtn.disabled = true;
+                try {
+                    const { PDFDocument } = PDFLib;
+                    const srcPdf = await PDFDocument.load(state.resizePdfBytes);
+                    const newPdf = await PDFDocument.create();
+                    let targetW, targetH;
+                    const presetVal = preset.value;
+                    const sizes = { a4: [595.28, 841.89], letter: [612, 792], a3: [841.89, 1190.55], a5: [419.53, 595.28] };
+                    if (presetVal === 'custom') {
+                        targetW = parseFloat(document.getElementById('customW').value) * 2.83465;
+                        targetH = parseFloat(document.getElementById('customH').value) * 2.83465;
+                    } else {
+                        [targetW, targetH] = sizes[presetVal];
+                    }
+
+                    for (let i = 0; i < srcPdf.getPageCount(); i++) {
+                        const page = srcPdf.getPage(i);
+                        const { width, height } = page.getMediaBox();
+                        const newPage = newPdf.addPage([targetW, targetH]);
+                        const scale = Math.min(targetW / width, targetH / height);
+                        const x = (targetW - width * scale) / 2;
+                        const y = (targetH - height * scale) / 2;
+                        const embedded = await newPdf.embedPage(page);
+                        newPage.drawPage(embedded, { x, y, xScale: scale, yScale: scale });
+                    }
+                    const outBytes = await newPdf.save();
+                    downloadBlob(new Blob([outBytes], { type: 'application/pdf' }), 'resized.pdf');
+                    resultEl.classList.add('show');
+                    resultEl.innerHTML = '✅ 尺寸统一完成';
+                } catch (err) {
+                    showToast('处理失败');
+                }
+                executeBtn.disabled = false;
+            });
+        }
+
+        // ========== PDF 转 Word ==========
+        function renderPdfToWordPanel() {
+            mainContent.innerHTML = `
+                <div class="tool-card">
+                    <div class="tool-title">📝 PDF 转 Word</div>
+                    <div class="drop-zone" id="ptwDropZone" style="position:relative;">
+                        <div class="drop-zone-icon">📄➡️📝</div>
+                        <div class="drop-zone-text">点击上传或拖拽 PDF</div>
+                        <input type="file" id="ptwFileInput" accept=".pdf">
+                    </div>
+                    <button class="btn btn-block" id="ptwExecuteBtn" disabled>提取文本并导出为 Word</button>
+                    <div class="result-box" id="ptwResult"></div>
+                </div>
+            `;
+
+            const dropZone = document.getElementById('ptwDropZone');
+            const fileInput = document.getElementById('ptwFileInput');
+            const executeBtn = document.getElementById('ptwExecuteBtn');
+            const resultEl = document.getElementById('ptwResult');
+
+            async function loadFile(file) {
+                state.pdfToWordBytes = await readFileAsArrayBuffer(file);
+                executeBtn.disabled = false;
+                resultEl.classList.remove('show');
+                updateBadge();
+            }
+
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+                if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files[0]) { loadFile(fileInput.files[0]); fileInput.value = ''; }
+            });
+
+            executeBtn.addEventListener('click', async () => {
+                if (!state.pdfToWordBytes) return;
+                executeBtn.disabled = true;
+                try {
+                    const pdf = await pdfjsLib.getDocument({ data: state.pdfToWordBytes }).promise;
+                    let text = '';
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const content = await page.getTextContent();
+                        text += `\n=== 第 ${i} 页 ===\n`;
+                        text += content.items.map(item => item.str).join(' ');
+                    }
+                    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"></head><body>${text.replace(/\n/g, '<br>')}</body></html>`;
+                    downloadBlob(new Blob([html], { type: 'application/msword' }), 'exported.doc');
+                    resultEl.classList.add('show');
+                    resultEl.innerHTML = '✅ 导出完成';
+                } catch (err) {
+                    showToast('转换失败');
+                }
+                executeBtn.disabled = false;
+            });
+        }
+
+        // ========== Word 转 PDF ==========
+        function renderWordToPdfPanel() {
+            mainContent.innerHTML = `
+                <div class="tool-card">
+                    <div class="tool-title">📄 Word 转 PDF</div>
+                    <div class="drop-zone" id="wtpDropZone" style="position:relative;">
+                        <div class="drop-zone-icon">📝➡️📄</div>
+                        <div class="drop-zone-text">上传 .docx 文件</div>
+                        <input type="file" id="wtpFileInput" accept=".docx">
+                    </div>
+                    <button class="btn btn-block" id="wtpPreviewBtn" disabled>预览</button>
+                    <button class="btn btn-block" style="margin-top:8px;" id="wtpPrintBtn" disabled>打印为 PDF</button>
+                    <div id="wtpPreview" style="max-height:300px;overflow:auto;margin-top:10px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;"></div>
+                </div>
+            `;
+
+            const dropZone = document.getElementById('wtpDropZone');
+            const fileInput = document.getElementById('wtpFileInput');
+            const previewBtn = document.getElementById('wtpPreviewBtn');
+            const printBtn = document.getElementById('wtpPrintBtn');
+            const previewDiv = document.getElementById('wtpPreview');
+
+            async function loadFile(file) {
+                state.wordToPdfBytes = await readFileAsArrayBuffer(file);
+                previewBtn.disabled = false;
+                printBtn.disabled = false;
+                updateBadge();
+            }
+
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+                if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files[0]) { loadFile(fileInput.files[0]); fileInput.value = ''; }
+            });
+
+            previewBtn.addEventListener('click', async () => {
+                try {
+                    const result = await mammoth.convertToHtml({ arrayBuffer: state.wordToPdfBytes.buffer });
+                    state.wordToPdfHtml = result.value;
+                    previewDiv.innerHTML = result.value;
+                    showToast('预览已加载');
+                } catch (err) {
+                    showToast('预览失败');
+                }
+            });
+
+            printBtn.addEventListener('click', async () => {
+                if (!state.wordToPdfHtml) {
+                    const result = await mammoth.convertToHtml({ arrayBuffer: state.wordToPdfBytes.buffer });
+                    state.wordToPdfHtml = result.value;
+                }
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif;padding:20px;}</style></head><body>${state.wordToPdfHtml}</body></html>`);
+                printWindow.document.close();
+                printWindow.print();
+            });
+        }
+
+        // ========== 图片转 PDF (修复版) ==========
+        function renderImageToPdfPanel() {
+            mainContent.innerHTML = `
+                <div class="tool-card">
+                    <div class="tool-title">🖼️ 图片转 PDF</div>
+                    <div class="drop-zone" id="imgDropZone" style="position:relative;">
+                        <div class="drop-zone-icon">🖼️</div>
+                        <div class="drop-zone-text">上传图片（支持 JPG/PNG/WebP 等）</div>
+                        <input type="file" id="imgFileInput" accept="image/*" multiple>
+                    </div>
+                    <div class="file-list" id="imgFileList"></div>
+                    <select class="form-select" id="imgPageSize">
+                        <option value="a4">A4</option>
+                        <option value="letter">Letter</option>
+                        <option value="auto">自动适配</option>
+                    </select>
+                    <button class="btn btn-block" id="imgExecuteBtn" disabled>生成 PDF</button>
+                    <div class="result-box" id="imgResult"></div>
+                </div>
+            `;
+
+            const dropZone = document.getElementById('imgDropZone');
+            const fileInput = document.getElementById('imgFileInput');
+            const fileListEl = document.getElementById('imgFileList');
+            const pageSizeSelect = document.getElementById('imgPageSize');
+            const executeBtn = document.getElementById('imgExecuteBtn');
+            const resultEl = document.getElementById('imgResult');
+
+            function refreshList() {
+                fileListEl.innerHTML = state.imageFiles.map((f, i) => `
+                    <div class="file-item">
+                        <span>🖼️</span>
+                        <span style="flex:1;">${f.name}</span>
+                        <button class="remove-btn" data-index="${i}">✕</button>
+                    </div>
+                `).join('');
+                executeBtn.disabled = state.imageFiles.length === 0;
+                resultEl.classList.remove('show');
+                updateBadge();
+                fileListEl.querySelectorAll('.remove-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.imageFiles.splice(parseInt(btn.dataset.index), 1);
+                        refreshList();
+                    });
+                });
+            }
+
+            function addFiles(files) {
+                for (const f of files) {
+                    if (f.type.startsWith('image/')) state.imageFiles.push(f);
+                }
+                refreshList();
+            }
+
+            dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+            dropZone.addEventListener('drop', e => {
+                e.preventDefault();
+                dropZone.classList.remove('drag-over');
+                addFiles(e.dataTransfer.files);
+            });
+            fileInput.addEventListener('change', () => {
+                addFiles(fileInput.files);
+                fileInput.value = '';
+            });
+
+            // 关键修复：将任意图片转为 PNG DataURL
+            async function imageToPngDataUrl(file) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    const url = URL.createObjectURL(file);
+                    img.onload = () => {
+                        URL.revokeObjectURL(url);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.naturalWidth;
+                        canvas.height = img.naturalHeight;
+                        canvas.getContext('2d').drawImage(img, 0, 0);
+                        resolve(canvas.toDataURL('image/png'));
+                    };
+                    img.onerror = () => reject(new Error('无法加载图片'));
+                    img.src = url;
+                });
+            }
+
+            executeBtn.addEventListener('click', async () => {
+                if (state.imageFiles.length === 0) return;
+                executeBtn.disabled = true;
+                try {
+                    const { PDFDocument } = PDFLib;
+                    const pdf = await PDFDocument.create();
+                    const pageSize = pageSizeSelect.value;
+                    const sizes = { a4: [595.28, 841.89], letter: [612, 792] };
+
+                    for (const file of state.imageFiles) {
+                        const pngDataUrl = await imageToPngDataUrl(file);
+                        const img = await pdf.embedPng(pngDataUrl);
+                        const dims = img.scale(1);
+                        let w, h;
+                        if (pageSize === 'auto') {
+                            w = dims.width;
+                            h = dims.height;
+                        } else {
+                            [w, h] = sizes[pageSize];
+                        }
+                        const page = pdf.addPage([w, h]);
+                        const scale = Math.min(w / dims.width, h / dims.height);
+                        const x = (w - dims.width * scale) / 2;
+                        const y = (h - dims.height * scale) / 2;
+                        page.drawImage(img, { x, y, width: dims.width * scale, height: dims.height * scale });
+                    }
+                    const outBytes = await pdf.save();
+                    downloadBlob(new Blob([outBytes], { type: 'application/pdf' }), 'images.pdf');
+                    resultEl.classList.add('show');
+                    resultEl.innerHTML = `✅ 生成完成，共 ${state.imageFiles.length} 张图片`;
+                } catch (err) {
+                    showToast('生成失败：' + err.message);
+                }
+                executeBtn.disabled = false;
+            });
+
+            refreshList();
+        }
+
+        // ========== 启动 ==========
+        renderTool('merge');
+    </script>
+</body>
+</html>
